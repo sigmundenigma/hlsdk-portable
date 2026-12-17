@@ -405,6 +405,8 @@ void CBarney::Spawn()
 	pev->view_ofs = Vector( 0.0f, 0.0f, 50.0f );// position of the eyes relative to monster's origin.
 	m_flFieldOfView = VIEW_FIELD_WIDE; // NOTE: we need a wide field of view so npc will notice player and say hello
 	m_MonsterState = MONSTERSTATE_NONE;
+	m_cAmmoLoaded = 50; // MP5 magazine size (use 30 for a standard 30-round mag)
+
 
 	pev->body = 0; // gun in holster
 	m_fGunDrawn = FALSE;
@@ -668,6 +670,34 @@ Schedule_t *CBarney::GetScheduleOfType( int Type )
 	return CTalkMonster::GetScheduleOfType( Type );
 }
 
+Task_t tlBarneyCrouchCover[] =
+{
+	{ TASK_STOP_MOVING,		(float)0				},
+	{ TASK_CROUCH,			(float)0				},
+	{ TASK_SET_ACTIVITY,	(float)ACT_CROUCHIDLE	},
+	{ TASK_WAIT,			(float)1.5				},
+	{ TASK_STAND,			(float)0				},
+	{ TASK_FACE_ENEMY,		(float)0				},
+	{ TASK_RANGE_ATTACK1,	(float)0				},
+	{ TASK_CROUCH,			(float)0				},
+	{ TASK_SET_ACTIVITY,	(float)ACT_CROUCHIDLE	},
+	{ TASK_WAIT,			(float)1.0				},
+	{ TASK_STAND,			(float)0				},
+};
+
+Schedule_t slBarneyCrouchCover[] =
+{
+	{
+		tlBarneyCrouchCover,
+		ARRAYSIZE( tlBarneyCrouchCover ),
+		bits_COND_ENEMY_DEAD	|
+		bits_COND_NEW_ENEMY		|
+		bits_COND_HEAR_SOUND,
+		bits_SOUND_DANGER,
+		"BarneyCrouchCover"
+	}
+};
+
 //=========================================================
 // GetSchedule - Decides which type of schedule best suits
 // the monster's current state and conditions. Then calls
@@ -712,6 +742,16 @@ Schedule_t *CBarney::GetSchedule( void )
 			if( HasConditions( bits_COND_HEAVY_DAMAGE ) )
 				return GetScheduleOfType( SCHED_TAKE_COVER_FROM_ENEMY );
 		}
+         if ( HasConditions( bits_COND_NO_AMMO_LOADED ) )
+      {
+         return GetScheduleOfType( SCHED_RELOAD );
+       }
+	      if ( HasConditions( bits_COND_CAN_RANGE_ATTACK1 ) && RANDOM_LONG( 0, 3 ) == 0 )
+	   {
+		   return &slBarneyCrouchCover[ 0 ];
+	   }
+
+
 		break;
 	case MONSTERSTATE_ALERT:	
 	case MONSTERSTATE_IDLE:
@@ -763,6 +803,7 @@ void CBarney::DeclineFollowing( void )
 {
 	PlaySentence( "BA_POK", 2, VOL_NORM, ATTN_NORM );
 }
+
 
 //=========================================================
 // DEAD BARNEY PROP
